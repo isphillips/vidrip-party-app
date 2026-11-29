@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Push notifications (Android 13+ asks at runtime; the page triggers it, see App.tsx). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Advertising ID, for Meta install attribution (Android 13+ needs it declared). Declare it in Play Console > App content > Advertising ID. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <!-- Saving a clip to the gallery needs this only on Android 8 and 9; Android 10+ saves through MediaStore with no permission. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
@@ -22,6 +24,9 @@
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
       <!-- Push: the channel MainApplication creates, and the tint of the small icon. -->
+      <meta-data android:name="com.facebook.sdk.ApplicationId" android:value="@string/facebook_app_id" />
+      <meta-data android:name="com.facebook.sdk.ClientToken" android:value="@string/facebook_client_token" />
+      <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="true" />
       <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="alerts" tools:replace="android:value" />
       <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/launch_ink" tools:replace="android:resource" />
       <activity

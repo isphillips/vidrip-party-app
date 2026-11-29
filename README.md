@@ -95,6 +95,6 @@ production for store builds), `FirebaseApp.configure()` only if the plist is bun
 
 Store notes: iOS App Privacy: Data Collected > Identifiers > Device ID (the push token), linked to the user, used for
 App Functionality, not for tracking. Play Data safety: Device or other IDs (push token), collected, App
-functionality. Say the notifications are friend requests, game invites, friend messages and the daily story reminder,
+functionality; since the Meta SDK (Android, 2026-11-29) also Device or other IDs (advertising ID) and App activity, shared with Meta for Advertising or marketing, and the Advertising ID declaration = yes. Say the notifications are friend requests, game invites, friend messages and the daily story reminder,
 all optional and switchable in Settings. Test: a physical iPhone (simulators cannot get a real APNs token) and an
 Android 13+ device, tap a notification with the app closed and check the page routes.

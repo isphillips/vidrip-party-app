@@ -9,6 +9,7 @@
 //   { t: 'share', title, text, url }                        the phone's share sheet
 //   { t: 'open', url }                                     a link in the browser
 //   { t: 'clipChunk', … } / { t: 'clipDone', … }            a finished clip to save to Photos or share (src/clipBridge.ts)
+//   { t: 'adEvent', name }                                  a game milestone for Meta ad attribution (src/attribution.ts: tutorial_completion | level_achieved)
 //   { t: 'pushAsk' }                                        turn push on: ask the OS for notification permission, then send the FCM token
 //   { t: 'openStore', url }                                 the force-update screen's button: open the store page (only https / market / itms-apps links)
 // App → page (injected JavaScript):
@@ -28,6 +29,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { WebView, type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 import { NativePreviewView, useCamera, useCameraDevice, useCameraPermission, usePreviewOutput } from 'react-native-vision-camera';
 import { useMimic } from '@vidrip/mimic-react-native';
+import { initAttribution, logAdEvent } from './src/attribution';
 import type { FaceSample } from '@vidrip/mimic-core';
 import { SPARSE_INDICES } from '@vidrip/mimic-landmarker';
 import { AuthorizationStatus, getInitialNotification, getAPNSToken, getMessaging, getToken, hasPermission, onNotificationOpenedApp, onTokenRefresh, registerDeviceForRemoteMessages, requestPermission as requestPushPermission, type FirebaseMessagingTypes } from '@react-native-firebase/messaging';
@@ -151,6 +153,7 @@ function Game() {
   // The app flags (push goes through FCM; the app's build for the update gate). Set BEFORE the page loads where Android's document-start hook works, and AGAIN right after every load: the page reads them when it needs them, so either route is enough (build 4 showed the document-start route is not reliable on every Android web view).
   const flagsJs = `window.__pushNative=true;window.__appInfo=${APP_INFO};`;
   useEffect(() => { inject(flagsJs + insetJs); }, [inject, flagsJs, insetJs]);
+  useEffect(() => { initAttribution(); }, []);
 
   useEffect(() => {
     // The page hears it too (window.__sbApp): it silences its sound while the app is in the background, which an
@@ -197,6 +200,8 @@ function Game() {
       Linking.openURL(msg.url).catch(() => {});
     } else if (msg.t === 'openStore' && typeof msg.url === 'string' && STORE_URL.test(msg.url)) {
       Linking.openURL(msg.url).catch(() => {});
+    } else if (msg.t === 'adEvent' && typeof (msg as { name?: unknown }).name === 'string') {
+      logAdEvent((msg as { name: string }).name);
     } else if (msg.t === 'pushAsk') {
       await pushSync(true);
     } else if (msg.t === 'clipChunk' || msg.t === 'clipDone') {

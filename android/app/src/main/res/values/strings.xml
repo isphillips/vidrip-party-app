@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Vidrip Party</string>
+    <!-- Meta (react-native-fbsdk-next) App Events: this app's Meta app id + client token (Meta app > Settings). Both are public by design (they ship in every build). -->
+    <string name="facebook_app_id">1666436561793187</string>
+    <string name="facebook_client_token">2278a79f541423304eb9ff04ef7163cb</string>
 </resources>
