@@ -5,6 +5,7 @@
 //
 // Page → app (window.ReactNativeWebView.postMessage, JSON):
 //   { t: 'camStart' } / { t: 'camStop' }                  the game wants the face tracker on / off
+//   { t: 'hands', on }                                    the game wants hand tracking on / off (a second model per frame; restarts the camera)
 //   { t: 'camLayout', visible, x, y, w, h, radius, … }     where (and whether) to show the camera picture
 //   { t: 'share', title, text, url }                        the phone's share sheet
 //   { t: 'open', url }                                     a link in the browser
@@ -14,6 +15,7 @@
 //   { t: 'openStore', url }                                 the force-update screen's button: open the store page (only https / market / itms-apps links)
 // App → page (injected JavaScript):
 //   window.__sbFace(sample)                                 one frame's FaceSample
+//   window.__sbHands(sample)                                one frame's HandSample (while hands are on)
 //   window.__sbCam('denied' | 'error' | 'off', detail?)    the camera's state
 //   window.__clipResult({ id, ok, error? })                 how a clip Save / Share went
 //   window.__appInfo = { platform, build, version }         set before the page loads: the real native build (Android versionCode / iOS CFBundleVersion as a number, versionName / CFBundleShortVersionString); the page compares it to the remote floor (GET /config)
@@ -30,7 +32,7 @@ import { WebView, type WebViewMessageEvent, type WebViewNavigation, type WebView
 import { NativePreviewView, useCamera, useCameraDevice, useCameraPermission, usePreviewOutput } from 'react-native-vision-camera';
 import { useMimic } from '@vidrip/mimic-react-native';
 import { initAttribution, logAdEvent } from './src/attribution';
-import type { FaceSample } from '@vidrip/mimic-core';
+import type { FaceSample, HandSample } from '@vidrip/mimic-core';
 import { SPARSE_INDICES } from '@vidrip/mimic-landmarker';
 import { AuthorizationStatus, getInitialNotification, getAPNSToken, getMessaging, getToken, hasPermission, onNotificationOpenedApp, onTokenRefresh, registerDeviceForRemoteMessages, requestPermission as requestPushPermission, type FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 import DeviceInfo from 'react-native-device-info';
@@ -86,6 +88,7 @@ function Game() {
   const insets = useSafeAreaInsets();
   const { hasPermission, requestPermission } = useCameraPermission();
   const [camOn, setCamOn] = useState(false);
+  const [handsOn, setHandsOn] = useState(false);
   const [layout, setLayout] = useState<CamLayout | null>(null);
   // (At launch Android can still report 'unknown' here, and no 'change' follows until the app is backgrounded once:
   // counting that as "not active" kept the camera off for anyone who'd already granted it. Only a real background /
@@ -190,6 +193,8 @@ function Game() {
     } else if (msg.t === 'camStop') {
       setCamOn(false);
       inject(`window.__sbCam&&window.__sbCam('off')`);
+    } else if (msg.t === 'hands') {
+      setHandsOn(!!(msg as { on?: unknown }).on);
     } else if (msg.t === 'camLayout') {
       setLayout(msg as CamLayout);
     } else if (msg.t === 'share') {
@@ -255,7 +260,7 @@ function Game() {
         // The camera is native; the page asks only for the microphone (voice chat), which the OS prompt guards.
         mediaCapturePermissionGrantType="grant"
       />
-      {camOn && <FaceFeed active={foreground} layout={layout} send={(json) => inject(`window.__sbFace&&window.__sbFace(${json})`)}
+      {camOn && <FaceFeed key={handsOn ? 'hands' : 'face'} hands={handsOn} sendHands={(json) => inject(`window.__sbHands&&window.__sbHands(${json})`)} active={foreground} layout={layout} send={(json) => inject(`window.__sbFace&&window.__sbFace(${json})`)}
         fail={(why) => inject(`window.__sbCam&&window.__sbCam('error',${JSON.stringify(why)})`)} />}
       <Splash ready={loaded} />
     </View>
@@ -296,9 +301,11 @@ function Splash({ ready }: { ready: boolean }) {
 }
 
 /** The camera, the landmarker, and the picture over the page. Each frame's sample goes to the page as JSON. */
-function FaceFeed({ active, layout, send, fail }: { active: boolean; layout: CamLayout | null; send: (json: string) => void; fail: (why: string) => void }) {
+function FaceFeed({ active, layout, send, fail, hands, sendHands }: { hands: boolean; sendHands: (json: string) => void; active: boolean; layout: CamLayout | null; send: (json: string) => void; fail: (why: string) => void }) {
   const sendRef = useRef(send);
   sendRef.current = send;
+  const sendHandsRef = useRef(sendHands);
+  sendHandsRef.current = sendHands;
   const failRef = useRef(fail);
   failRef.current = fail;
   const framesSeen = useRef(false);
@@ -309,6 +316,9 @@ function FaceFeed({ active, layout, send, fail }: { active: boolean; layout: Cam
     landmarks: 'never',
     framing: null,
     onFrame: (_f, s) => { framesSeen.current = true; sendRef.current(packSample(s)); },
+    // Hands (only while a hand game is open: a second model per frame). The page judges the gestures, like the face's.
+    hands: hands ? { maxHands: 2 } : false,
+    onHandFrame: (hs) => { sendHandsRef.current(packHands(hs)); },
   });
   const show = !!layout && layout.visible;
   return (
@@ -373,6 +383,12 @@ function packSample(s: FaceSample): string {
     ...(sp.length ? { sp } : {}),
     ...(s.centered === undefined ? {} : { centered: s.centered }),
   });
+}
+
+/** A HandSample as compact JSON: 3 decimals. */
+function packHands(h: HandSample): string {
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return JSON.stringify({ t: Math.round(h.t * 10) / 10, aspect: r(h.aspect), mirrored: h.mirrored, hands: h.hands.map((x) => ({ handedness: x.handedness, score: r(x.score ?? 0), landmarks: Array.from(x.landmarks, r) })) });
 }
 
 const styles = StyleSheet.create({
