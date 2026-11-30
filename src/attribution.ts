@@ -1,25 +1,33 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import type { Settings as FBSettings, AppEventsLogger as FBAppEventsLogger } from 'react-native-fbsdk-next';
 
-// Meta ad attribution for the Android app: install attribution comes from the Facebook SDK's automatic app-activate event
-// (Play Install Referrer), and the page forwards a few in-game milestones through the bridge ({ t: 'adEvent', name }) so a campaign
-// can optimise for installs that actually play. The app id + client token live in strings.xml. Android only (see react-native.config.js).
+// Meta ad attribution (Android and iOS): install attribution comes from the Facebook SDK's automatic app-activate event
+// (Play Install Referrer / SKAdNetwork), and the page forwards a few in-game milestones through the bridge ({ t: 'adEvent', name }) so a campaign
+// can optimise for installs that actually play. The app id + client token live in strings.xml (Android) and Info.plist (iOS). iOS asks App Tracking Transparency first and hands the answer to the SDK.
 // Every call is wrapped: measurement must never crash the game. A binary built before the SDK was added has no native module, so
 // the require is guarded.
 type FBSDK = { Settings: typeof FBSettings; AppEventsLogger: typeof FBAppEventsLogger };
 let fbCache: FBSDK | null | undefined;
 function fb(): FBSDK | null {
   if (fbCache !== undefined) { return fbCache; }
-  try { fbCache = Platform.OS === 'android' ? (require('react-native-fbsdk-next') as FBSDK) : null; } catch { fbCache = null; }
+  try { fbCache = require('react-native-fbsdk-next') as FBSDK; } catch { fbCache = null; }
   return fbCache;
 }
 
 let on = false;
-/** Start the Meta SDK once, on launch. */
-export function initAttribution(): void {
+type AttBridge = { getConfig(): Promise<{ meta: boolean }>; requestTrackingPermission(): Promise<string> };
+/** Start the Meta SDK once, on launch. On iOS the ATT prompt comes first. */
+export async function initAttribution(): Promise<void> {
   if (on) { return; }
   try {
     const s = fb()?.Settings; if (!s) { return; }
+    if (Platform.OS === 'ios') {
+      const br = NativeModules.Attribution as AttBridge | undefined;
+      const cfg = await br?.getConfig().catch(() => null);
+      if (!cfg?.meta) { return; }
+      let ok = false; try { ok = (await br?.requestTrackingPermission()) === 'authorized'; } catch { ok = false; }
+      s.setAdvertiserTrackingEnabled(__DEV__ ? true : ok);
+    }
     s.setAutoLogAppEventsEnabled(true);
     s.initializeSDK();
     on = true;
