@@ -1,0 +1,13 @@
+diff --git a/node_modules/@vidrip/mimic-landmarker/NitroMimicLandmarker.podspec b/node_modules/@vidrip/mimic-landmarker/NitroMimicLandmarker.podspec
+index 9e752e3..bec16dd 100644
+--- a/node_modules/@vidrip/mimic-landmarker/NitroMimicLandmarker.podspec
++++ b/node_modules/@vidrip/mimic-landmarker/NitroMimicLandmarker.podspec
+@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
+   s.name         = "NitroMimicLandmarker"
+   s.version      = package["version"]
+   s.summary      = package["description"]
+-  s.homepage     = package["homepage"]
++  s.homepage     = package["homepage"] || "https://mimic.vidrip.app"
+   s.license      = package["license"]
+   s.authors      = package["author"]
+ 
