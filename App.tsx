@@ -313,8 +313,7 @@ function FaceFeed({ active, layout, send, fail, hands, sendHands }: { hands: boo
     blendshapes: true,
     // The page runs the gestures; here only the numbers matter.
     gestures: [],
-    // The brow raise reads brow points in 3D (and the eye corners they are measured against): the full mesh comes from native, only those ten points go on to the page (bp).
-    landmarks: 'always',
+    landmarks: 'never',
     framing: null,
     onFrame: (_f, s) => { framesSeen.current = true; sendRef.current(packSample(s)); },
     // Hands (only while a hand game is open: a second model per frame). The page judges the gestures, like the face's.
@@ -368,16 +367,12 @@ function FrontCamera({ mimic, active, fail, framesSeen }: { mimic: ReturnType<ty
 
 /** A FaceSample as compact JSON: 3 decimals; of the mesh, only the 18 sparse points every gesture but expression
  *  geometry reads (blink, mouth, smile …), as sp: [index, x, y, …]. The page rebuilds the mesh from them. */
-/** Mesh ids the brow detector reads (brow contour outer / middle / inner, right then left) and the four eye corners it measures them against. Sent with z. */
-const BROW_IDS = [70, 105, 107, 300, 334, 336, 33, 133, 362, 263];
 function packSample(s: FaceSample): string {
   const r = (v: number) => Math.round(v * 1000) / 1000;
   const r4 = (v: number) => Math.round(v * 10000) / 10000;
   const lm = s.landmarks;
   const sp: number[] = [];
   if (lm && s.faceFound) { for (const i of SPARSE_INDICES) { sp.push(i, r4(lm[i * 3]), r4(lm[i * 3 + 1])); } }
-  const bp: number[] = [];
-  if (lm && s.faceFound && lm.length >= 478 * 3) { for (const i of BROW_IDS) { bp.push(i, r4(lm[i * 3]), r4(lm[i * 3 + 1]), r4(lm[i * 3 + 2])); } }
   return JSON.stringify({
     t: Math.round(s.t * 10) / 10,
     faceFound: s.faceFound,
@@ -386,7 +381,6 @@ function packSample(s: FaceSample): string {
     blendshapes: s.blendshapes ? Array.from(s.blendshapes, r) : null,
     pose: s.pose ? { yaw: r(s.pose.yaw), pitch: r(s.pose.pitch), roll: r(s.pose.roll) } : null,
     ...(sp.length ? { sp } : {}),
-    ...(bp.length ? { bp } : {}),
     ...(s.centered === undefined ? {} : { centered: s.centered }),
   });
 }
