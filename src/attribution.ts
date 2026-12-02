@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import type { Settings as FBSettings, AppEventsLogger as FBAppEventsLogger } from 'react-native-fbsdk-next';
 
 // Meta ad attribution (Android and iOS): install attribution comes from the Facebook SDK's automatic app-activate event
@@ -23,8 +23,12 @@ export async function initAttribution(): Promise<void> {
     const s = fb()?.Settings; if (!s) { return; }
     if (Platform.OS === 'ios') {
       const br = NativeModules.Attribution as AttBridge | undefined;
+      if (!br) { console.warn('[attribution] native Attribution module missing: ATT prompt skipped'); }
       const cfg = await br?.getConfig().catch(() => null);
-      if (!cfg?.meta) { return; }
+      if (br && !cfg?.meta) { console.warn('[attribution] FacebookAppID / FacebookClientToken missing from Info.plist'); return; }
+      // iOS ignores the ATT request until the app is active (and a launch-time request often lands before that): wait for it, then a beat.
+      if (AppState.currentState !== 'active') { await new Promise<void>((r) => { const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { sub.remove(); r(); } }); }); }
+      await new Promise<void>((r) => setTimeout(r, 1200));
       let ok = false; try { ok = (await br?.requestTrackingPermission()) === 'authorized'; } catch { ok = false; }
       s.setAdvertiserTrackingEnabled(__DEV__ ? true : ok);
     }

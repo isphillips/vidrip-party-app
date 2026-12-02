@@ -23,6 +23,9 @@ target 'VidripParty' do
   pod 'FirebaseCoreInternal', :modular_headers => true
   pod 'GoogleUtilities', :modular_headers => true
 
+  # ATT prompt + Meta config check (NativeModules.Attribution). A local pod: without this line it is never built in.
+  pod 'AttributionBridge', :path => './AttributionBridge'
+
   config = use_native_modules!
 
   use_react_native!(
